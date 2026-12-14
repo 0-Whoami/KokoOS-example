@@ -7,9 +7,7 @@
 
 #include <pthread.h>
 #include <sys/ipc.h>
-
-#define UART0_DR (*(volatile uint32_t *)0x40004000u)
-#define UART0_FR (*(volatile uint32_t *)0x40004018u)
+#include <unistd.h>
 
 /** @brief Static request channel matching the example worker's message flow. */
 MSG_COND_CHANNEL_DEFINE(bench_request_channel_t, uint32_t, 2);
@@ -68,11 +66,7 @@ void rtos_bench_mutex_unlock(void)
 
 void rtos_bench_write(const char *data, size_t size)
 {
-    for (size_t i = 0u; i < size; i++) {
-        while ((UART0_FR & (1u << 5)) != 0u) {
-        }
-        UART0_DR = (unsigned char)data[i];
-    }
+    (void)sys_write(STDOUT_FILENO, data, size);
 }
 
 const char *rtos_bench_os_name(void)

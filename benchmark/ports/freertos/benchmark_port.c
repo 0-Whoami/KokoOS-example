@@ -4,14 +4,13 @@
  */
 
 #include "../../benchmark.h"
+#include "../mps2_uart.h"
 
 #include "FreeRTOS.h"
 #include "queue.h"
 #include "semphr.h"
 #include "task.h"
 
-#define UART0_DR (*(volatile uint32_t *)0x40004000u)
-#define UART0_FR (*(volatile uint32_t *)0x40004018u)
 #define BENCH_STACK_WORDS 512u
 
 /** @brief Statically allocated request queue storage. */
@@ -62,6 +61,7 @@ void rtos_bench_port_init(void)
     configASSERT(request_queue != NULL);
     configASSERT(response_queue != NULL);
     configASSERT(benchmark_mutex != NULL);
+    mps2_uart_init();
 }
 
 void rtos_bench_port_start_worker(void (*worker)(void *), void *arg)
@@ -109,11 +109,7 @@ void rtos_bench_mutex_unlock(void)
 
 void rtos_bench_write(const char *data, size_t size)
 {
-    while (size-- > 0u) {
-        while ((UART0_FR & (1u << 5)) != 0u) {
-        }
-        UART0_DR = (uint8_t)*data++;
-    }
+    mps2_uart_write(data, size);
 }
 
 const char *rtos_bench_os_name(void)
