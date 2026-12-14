@@ -295,6 +295,8 @@ def render_report(results: list[Result], metadata: dict[str, str]) -> str:
         "|---|---:|---:|---:|---:|---:|---:|---:|---:|",
         *rows,
         "",
+        "Cycle counts use the Cortex-M SysTick down-counter and wrap within "
+        "one tick; measured operations must finish in less than one tick. "
         "QEMU cycle counts are emulator-specific, not physical hardware "
         "timing or power measurements. ELF sizes include each RTOS's "
         "required boot and runtime code; `.bss` includes statically reserved "

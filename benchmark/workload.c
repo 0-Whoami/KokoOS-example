@@ -8,29 +8,33 @@
 #define BENCH_SAMPLES 64u
 #define BENCH_WARMUP  8u
 
-#define DEMCR_ADDR    0xE000EDFCu
-#define DWT_CTRL_ADDR 0xE0001000u
-#define DWT_CYCCNT_ADDR 0xE0001004u
+#define SYST_RVR_ADDR 0xE000E014u
+#define SYST_CVR_ADDR 0xE000E018u
 
 /** @brief Storage for per-transaction cycle samples, shared across ports. */
 static uint32_t samples[BENCH_SAMPLES];
 
-/** @brief Reads the Cortex-M DWT cycle counter. */
+/** @brief Cortex-M SysTick period in core cycles, initialized before sampling. */
+static uint32_t tick_cycles;
+
+/** @brief Reads elapsed core cycles within the current SysTick period. */
 static uint32_t read_cycles(void)
 {
-    return *(volatile uint32_t *)DWT_CYCCNT_ADDR;
+    uint32_t current = *(volatile uint32_t *)SYST_CVR_ADDR;
+    return current == 0u ? 0u : tick_cycles - current;
 }
 
-/** @brief Enables and resets the Cortex-M DWT cycle counter. */
-static int init_cycle_counter(void)
+/** @brief Reads the SysTick period and verifies that the timer is configured. */
+static int init_cycle_timer(void)
 {
-    if ((*(volatile uint32_t *)DWT_CTRL_ADDR & (1u << 25)) != 0u) {
-        return -1;
-    }
-    *(volatile uint32_t *)DEMCR_ADDR |= 1u << 24;
-    *(volatile uint32_t *)DWT_CYCCNT_ADDR = 0u;
-    *(volatile uint32_t *)DWT_CTRL_ADDR |= 1u;
-    return 0;
+    tick_cycles = *(volatile uint32_t *)SYST_RVR_ADDR + 1u;
+    return tick_cycles > 1u ? 0 : -1;
+}
+
+/** @brief Computes a sub-tick cycle delta across one SysTick reload. */
+static uint32_t elapsed_cycles(uint32_t start, uint32_t end)
+{
+    return end >= start ? end - start : tick_cycles - start + end;
 }
 
 /** @brief Sorts the small fixed-size sample buffer in ascending order. */
@@ -117,7 +121,7 @@ static int measure_queue_roundtrip(void)
         uint32_t start = read_cycles();
         rtos_bench_send_request(i);
         uint32_t response = rtos_bench_receive_response();
-        samples[i] = read_cycles() - start;
+        samples[i] = elapsed_cycles(start, read_cycles());
         if (response != i) {
             return -1;
         }
@@ -143,7 +147,7 @@ static void measure_mutex(void)
         uint32_t start = read_cycles();
         rtos_bench_mutex_lock();
         rtos_bench_mutex_unlock();
-        samples[i] = read_cycles() - start;
+        samples[i] = elapsed_cycles(start, read_cycles());
     }
 
     sort_samples();
@@ -166,8 +170,8 @@ void rtos_bench_run(void)
 {
     rtos_bench_port_init();
     rtos_bench_write("RTOSBENCH starting\r\n", 20u);
-    if (init_cycle_counter() != 0) {
-        emit_error("cycle_counter_unavailable");
+    if (init_cycle_timer() != 0) {
+        emit_error("cycle_timer_unavailable");
         return;
     }
     rtos_bench_port_start_worker(rtos_bench_worker, NULL);
@@ -178,7 +182,7 @@ void rtos_bench_run(void)
         attempts--;
     }
     if (attempts == 0u) {
-        emit_error("cycle_counter_stalled");
+        emit_error("cycle_timer_stalled");
         return;
     }
 
