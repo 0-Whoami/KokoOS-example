@@ -14,7 +14,8 @@ CFLAGS := $(CPU_FLAGS) -std=c2x -Os -g -ffreestanding -fdata-sections -ffunction
           -I. -I../.. -I$(FREERTOS_KERNEL_PATH)/include \
           -I$(FREERTOS_KERNEL_PATH)/portable/GCC/ARM_CM4F
 LDFLAGS := $(CPU_FLAGS) -nostdlib -Wl,--gc-sections -Wl,-Map,$(BUILD_DIR)/freertos.map \
-           -T memory.ld -Wl,-e,Reset_Handler -lc -lnosys -lgcc
+           -T memory.ld -Wl,-e,Reset_Handler
+LDLIBS := -lc -lnosys -lgcc
 
 KERNEL_SRCS := $(FREERTOS_KERNEL_PATH)/tasks.c \
                $(FREERTOS_KERNEL_PATH)/queue.c \
@@ -30,7 +31,7 @@ all: $(BUILD_DIR)/freertos.elf $(BUILD_DIR)/freertos.bin
 
 $(BUILD_DIR)/freertos.elf: $(OBJS) memory.ld
 	@mkdir -p $(dir $@)
-	$(CC) $(LDFLAGS) $(OBJS) -o $@
+	$(CC) $(LDFLAGS) $(OBJS) $(LDLIBS) -o $@
 	$(SIZE) $@
 
 $(BUILD_DIR)/freertos.bin: $(BUILD_DIR)/freertos.elf
