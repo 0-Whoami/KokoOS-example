@@ -7,7 +7,6 @@
 
 #include <pthread.h>
 #include <sys/ipc.h>
-#include <unistd.h>
 
 /** @brief Static request channel matching the example worker's message flow. */
 MSG_COND_CHANNEL_DEFINE(bench_request_channel_t, uint32_t, 2);
@@ -66,7 +65,18 @@ void rtos_bench_mutex_unlock(void)
 
 void rtos_bench_write(const char *data, size_t size)
 {
-    (void)sys_write(STDOUT_FILENO, data, size);
+    uint32_t parameters[3] = {
+        1u,
+        (uint32_t)(uintptr_t)data,
+        (uint32_t)size,
+    };
+    register uint32_t operation __asm__("r0") = 0x05u;
+    register uint32_t argument __asm__("r1") =
+        (uint32_t)(uintptr_t)parameters;
+    __asm__ volatile("bkpt 0xab"
+                     : "+r"(operation)
+                     : "r"(argument)
+                     : "memory");
 }
 
 const char *rtos_bench_os_name(void)

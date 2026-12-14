@@ -165,6 +165,7 @@ void rtos_bench_worker(void *arg)
 void rtos_bench_run(void)
 {
     rtos_bench_port_init();
+    rtos_bench_write("RTOSBENCH starting\r\n", 20u);
     if (init_cycle_counter() != 0) {
         emit_error("cycle_counter_unavailable");
         return;
