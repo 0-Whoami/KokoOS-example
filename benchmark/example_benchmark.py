@@ -75,6 +75,8 @@ def run_qemu(qemu: str, image: Path, timeout: float) -> str:
         "-display", "none",
         "-serial", "stdio",
         "-monitor", "none",
+        "-d", "guest_errors",
+        "-D", "/dev/stderr",
         "-semihosting-config", "enable=on,target=native",
         "-kernel", str(image),
     ]
