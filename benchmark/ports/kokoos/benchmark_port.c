@@ -8,6 +8,9 @@
 #include <pthread.h>
 #include <sys/ipc.h>
 
+#define UART0_DR (*(volatile uint32_t *)0x40004000u)
+#define UART0_FR (*(volatile uint32_t *)0x40004018u)
+
 /** @brief Static request channel matching the example worker's message flow. */
 MSG_COND_CHANNEL_DEFINE(bench_request_channel_t, uint32_t, 2);
 static bench_request_channel_t request_channel = MSG_COND_CHANNEL_INIT;
@@ -65,18 +68,11 @@ void rtos_bench_mutex_unlock(void)
 
 void rtos_bench_write(const char *data, size_t size)
 {
-    uint32_t parameters[3] = {
-        1u,
-        (uint32_t)(uintptr_t)data,
-        (uint32_t)size,
-    };
-    register uint32_t operation __asm__("r0") = 0x05u;
-    register uint32_t argument __asm__("r1") =
-        (uint32_t)(uintptr_t)parameters;
-    __asm__ volatile("bkpt 0xab"
-                     : "+r"(operation)
-                     : "r"(argument)
-                     : "memory");
+    for (size_t i = 0u; i < size; i++) {
+        while ((UART0_FR & (1u << 5)) != 0u) {
+        }
+        UART0_DR = (unsigned char)data[i];
+    }
 }
 
 const char *rtos_bench_os_name(void)
