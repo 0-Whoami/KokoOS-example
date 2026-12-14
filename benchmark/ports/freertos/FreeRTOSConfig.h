@@ -26,6 +26,8 @@
 #define configUSE_MALLOC_FAILED_HOOK            0
 #define configCHECK_FOR_STACK_OVERFLOW          0
 #define configUSE_TICKLESS_IDLE                 0
+#define configUSE_IDLE_HOOK                    0
+#define configUSE_TICK_HOOK                    0
 #define configUSE_CO_ROUTINES                   0
 #define configUSE_APPLICATION_TASK_TAG          0
 #define configUSE_TRACE_FACILITY                0
