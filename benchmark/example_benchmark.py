@@ -72,7 +72,8 @@ def run_qemu(qemu: str, image: Path, timeout: float) -> str:
         qemu,
         "-M", "mps2-an386",
         "-cpu", "cortex-m4",
-        "-nographic",
+        "-display", "none",
+        "-serial", "stdio",
         "-monitor", "none",
         "-semihosting-config", "enable=on,target=native",
         "-kernel", str(image),
@@ -375,6 +376,15 @@ def main() -> int:
     except (OSError, RuntimeError, subprocess.CalledProcessError,
             subprocess.TimeoutExpired) as error:
         print(f"RTOS benchmark failed: {error}", file=sys.stderr)
+        try:
+            report_path = Path(args.report).resolve()
+            report_path.parent.mkdir(parents=True, exist_ok=True)
+            report_path.write_text(
+                f"# RTOS comparison failed\n\n{error}\n",
+                encoding="utf-8",
+            )
+        except OSError as report_error:
+            print(f"Could not write failure report: {report_error}", file=sys.stderr)
         return 1
     return 0
 
