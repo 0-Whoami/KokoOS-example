@@ -1,24 +1,21 @@
 /**
  * @file apps/example/benchmark/ports/kokoos/benchmark_port.c
- * @brief KokoOS primitives for the shared RTOS benchmark workload.
+ * @brief KokoOS native primitives for the shared RTOS benchmark workload.
  */
 
 #include "../../benchmark.h"
 
-#include <pthread.h>
-#include <sys/ipc.h>
-#include <unistd.h>
+#include <io.h>
+#include <ipc.h>
+#include <sync.h>
 
-/** @brief Static request channel matching the example worker's message flow. */
 MSG_COND_CHANNEL_DEFINE(bench_request_channel_t, uint32_t, 2);
 static bench_request_channel_t request_channel = MSG_COND_CHANNEL_INIT;
 
-/** @brief Static response channel matching the example worker's message flow. */
 MSG_COND_CHANNEL_DEFINE(bench_response_channel_t, uint32_t, 2);
 static bench_response_channel_t response_channel = MSG_COND_CHANNEL_INIT;
 
-/** @brief Uncontended mutex measured by the shared workload. */
-static pthread_mutex_t benchmark_mutex = PTHREAD_MUTEX_INITIALIZER;
+static OS_MUTEX_DEFINE(benchmark_mutex);
 
 void rtos_bench_port_init(void)
 {
@@ -56,17 +53,17 @@ uint32_t rtos_bench_receive_response(void)
 
 void rtos_bench_mutex_lock(void)
 {
-    (void)pthread_mutex_lock(&benchmark_mutex);
+    (void)os_mutex_lock(&benchmark_mutex);
 }
 
 void rtos_bench_mutex_unlock(void)
 {
-    (void)pthread_mutex_unlock(&benchmark_mutex);
+    (void)os_mutex_unlock(&benchmark_mutex);
 }
 
 void rtos_bench_write(const char *data, size_t size)
 {
-    (void)sys_write(STDOUT_FILENO, data, size);
+    (void)io_write(IO_STDOUT, data, size);
 }
 
 const char *rtos_bench_os_name(void)
