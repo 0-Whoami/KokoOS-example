@@ -210,24 +210,19 @@ def build_and_run(
     env["SIZE"] = size_tool
 
     koko_options = [
-        "ARCH=arm",
-        "WITH_EXAMPLE=1",
+        "TARGET=armv7em_qemu",
+        "TOOLCHAIN=gcc",
+        "BUILD=release",
+        "APPS=example",
         "EXAMPLE_BENCHMARK=1",
-        "MAX_TASKS=3",
-        "MAX_DYNAMIC_TASKS=0",
-        "MAX_FILES=0",
-        "MAX_SPAWN_SLOTS=0",
-        "ENABLE_APP_HOOKS=0",
-        "ENABLE_SLEEP_HOOKS=0",
-        "ENABLE_EVENTS=0",
-        "ENABLE_TASK_JOIN=0",
-        "ENABLE_TASK_ERRNO=0",
-        "ENABLE_CONDVAR=1",
-        "SCHED_ROUND_ROBIN=0",
+        "KERNEL_MODULES=sync periodic_tick",
+        "DRIVERS=tty",
+        "FILESYSTEMS=devfs",
+        "LIBS=libc",
     ]
-    command(["make", *koko_options, "clean", "all"], ROOT, env)
-    koko_elf = ROOT / "build/armv7em_qemu/os.elf"
-    koko_bin = ROOT / "build/armv7em_qemu/os.bin"
+    command(["make", *koko_options, "firmware"], ROOT, env)
+    koko_elf = ROOT / "build/armv7em_qemu/gcc/release/os.elf"
+    koko_bin = ROOT / "build/armv7em_qemu/gcc/release/os.bin"
     koko_output = run_qemu(qemu, koko_elf, args.timeout)
 
     freertos_dir = BENCHMARK_DIR / "ports/freertos"

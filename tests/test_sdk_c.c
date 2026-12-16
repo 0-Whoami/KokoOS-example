@@ -13,6 +13,7 @@
 #include <status.h>
 #include <stdio.h>
 #include <string.h>
+#include <sync.h>
 #include <task.h>
 
 static int g_failures = 0;
@@ -532,12 +533,99 @@ static void test_apps_and_hooks(void)
     CHECK(g_sleep_called >= 1 && g_wake_called >= 1);
 }
 
+static os_mutex_t g_bss_mutex;
+static os_cond_t  g_bss_cond;
+static os_mutex_t g_public_sync_mutex = OS_MUTEX_INITIALIZER;
+static os_cond_t  g_public_sync_cond = OS_COND_INITIALIZER;
+static int         g_public_sync_ready;
+static int         g_public_sync_wait_result;
+static int         g_public_sync_timeout_result;
+
+/** @brief Tests contended public mutex acquisition and condition-variable signaling. */
+static void *public_sync_waiter(void *arg)
+{
+    (void)arg;
+    CHECK(os_mutex_lock(&g_public_sync_mutex) == OS_OK);
+    while (!g_public_sync_ready) {
+        g_public_sync_wait_result = os_cond_wait_timeout_us(&g_public_sync_cond,
+                                                            &g_public_sync_mutex, 100000u);
+        if (g_public_sync_wait_result != OS_OK) {
+            break;
+        }
+    }
+    CHECK(os_mutex_unlock(&g_public_sync_mutex) == OS_OK);
+    return NULL;
+}
+
+/** @brief Tests public condition-variable timeout and mutex reacquisition. */
+static void *public_sync_timeout_waiter(void *arg)
+{
+    (void)arg;
+    CHECK(os_mutex_lock(&g_public_sync_mutex) == OS_OK);
+    g_public_sync_timeout_result = os_cond_wait_timeout_us(&g_public_sync_cond,
+                                                          &g_public_sync_mutex, 5000u);
+    CHECK(os_mutex_unlock(&g_public_sync_mutex) == OS_OK);
+    return NULL;
+}
+
+static void test_sync_and_guards(void)
+{
+    static os_mutex_t macro_mtx = OS_MUTEX_INITIALIZER;
+    static os_cond_t  macro_cnd = OS_COND_INITIALIZER;
+
+    /* Both .bss zero-init and OS_*_INITIALIZER work without explicit *_init(). */
+    CHECK(os_mutex_unlock(&g_bss_mutex) == OS_EPERM);
+    CHECK(os_mutex_trylock(&g_bss_mutex) == OS_OK);
+    CHECK(os_mutex_trylock(&g_bss_mutex) == OS_EBUSY);
+    CHECK(os_mutex_unlock(&g_bss_mutex) == OS_OK);
+    CHECK(os_mutex_destroy(&g_bss_mutex) == OS_OK);
+
+    CHECK(os_mutex_lock(&macro_mtx) == OS_OK);
+    CHECK(os_mutex_unlock(&macro_mtx) == OS_OK);
+    CHECK(os_cond_signal(&g_bss_cond) == OS_OK);
+    CHECK(os_cond_broadcast(&macro_cnd) == OS_OK);
+    CHECK(os_cond_destroy(&g_bss_cond) == OS_OK);
+    CHECK(os_cond_destroy(&macro_cnd) == OS_OK);
+
+    task_id_t sync_tid = 0u;
+    g_public_sync_ready = 0;
+    g_public_sync_wait_result = -1;
+    CHECK(task_create(&sync_tid, NULL, 0u, 4u, 0u, public_sync_waiter, NULL) == OS_OK);
+    CHECK(os_mutex_lock(&g_public_sync_mutex) == OS_OK);
+    g_public_sync_ready = 1;
+    CHECK(os_cond_signal(&g_public_sync_cond) == OS_OK);
+    CHECK(os_mutex_unlock(&g_public_sync_mutex) == OS_OK);
+    CHECK(task_join(sync_tid, NULL) == OS_OK);
+    CHECK(g_public_sync_wait_result == OS_OK);
+
+    g_public_sync_timeout_result = -1;
+    CHECK(task_create(&sync_tid, NULL, 0u, 4u, 0u,
+                      public_sync_timeout_waiter, NULL) == OS_OK);
+    CHECK(task_join(sync_tid, NULL) == OS_OK);
+    CHECK(g_public_sync_timeout_result == OS_ETIMEDOUT);
+
+    /* Public Category A boundary checks remain enforced in release builds. */
+    CHECK(os_mutex_init(NULL) == OS_EINVAL);
+    CHECK(os_mutex_destroy(NULL) == OS_EINVAL);
+    CHECK(os_mutex_lock(NULL) == OS_EINVAL);
+    CHECK(os_mutex_trylock(NULL) == OS_EINVAL);
+    CHECK(os_mutex_unlock(NULL) == OS_EINVAL);
+    CHECK(os_cond_init(NULL) == OS_EINVAL);
+    CHECK(os_cond_destroy(NULL) == OS_EINVAL);
+    CHECK(os_cond_wait(NULL, &macro_mtx) == OS_EINVAL);
+    CHECK(os_cond_wait(&macro_cnd, NULL) == OS_EINVAL);
+    CHECK(os_cond_wait_timeout_us(NULL, &macro_mtx, 1u) == OS_EINVAL);
+    CHECK(os_cond_signal(NULL) == OS_EINVAL);
+    CHECK(os_cond_broadcast(NULL) == OS_EINVAL);
+}
+
 static int test_c_main(int argc, char **argv)
 {
     (void)argc;
     (void)argv;
 
     test_spsc();
+    test_sync_and_guards();
     test_events();
     test_ipc();
     test_devices();

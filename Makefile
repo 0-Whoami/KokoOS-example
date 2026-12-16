@@ -34,11 +34,20 @@ all: $(APP_OBJECT)
 
 FORCE:
 
-$(OUT_DIR)/.app-flags: FORCE
+APP_FLAGS_SIG := $(APP_CFLAGS)|$(TARGET_CC)|$(TARGET_CXX)|$(TARGET_AS)|$(TARGET_LD)|$(TARGET_CFLAGS)|$(TARGET_CXXFLAGS)|$(TARGET_ASFLAGS)|$(SDK_FLAGS)
+ifneq ($(filter clean test,$(MAKECMDGOALS)),clean)
+ifeq ($(filter clean test,$(MAKECMDGOALS)),)
+APP_FLAGS_PREV := $(if $(wildcard $(OUT_DIR)/.app-flags),$(file < $(OUT_DIR)/.app-flags),)
+ifneq ($(APP_FLAGS_SIG),$(APP_FLAGS_PREV))
+$(shell mkdir -p $(OUT_DIR))
+$(file >$(OUT_DIR)/.app-flags,$(APP_FLAGS_SIG))
+endif
+endif
+endif
+
+$(OUT_DIR)/.app-flags:
 	@mkdir -p $(dir $@)
-	@printf '%s\n' '$(APP_CFLAGS)' > $@.tmp
-	@cmp -s $@.tmp $@ || mv $@.tmp $@
-	@rm -f $@.tmp
+	@printf '%s\n' '$(APP_FLAGS_SIG)' > $@
 
 $(OBJS): $(OUT_DIR)/.app-flags
 
