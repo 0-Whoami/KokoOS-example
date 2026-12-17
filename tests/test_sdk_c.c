@@ -3,18 +3,18 @@
  * @brief Firmware-linked C SDK integration tests covering SPSC, events, IPC, devices, ioctl, and hooks.
  */
 
-#include <app.h>
-#include <device.h>
-#include <event.h>
-#include <io.h>
-#include <ioctl.h>
-#include <ipc.h>
-#include <spsc.h>
-#include <status.h>
+#include <kernel/status.h>
+#include <os/app.h>
+#include <os/device.h>
+#include <os/event.h>
+#include <os/io.h>
+#include <os/ioctl.h>
+#include <os/ipc.h>
+#include <os/spsc.h>
+#include <os/sync.h>
+#include <os/task.h>
 #include <stdio.h>
 #include <string.h>
-#include <sync.h>
-#include <task.h>
 
 static int g_failures = 0;
 

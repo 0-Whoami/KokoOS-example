@@ -5,9 +5,9 @@
 
 #include "../../benchmark.h"
 
-#include <io.h>
-#include <ipc.h>
-#include <sync.h>
+#include <os/io.h>
+#include <os/ipc.h>
+#include <os/sync.h>
 
 MSG_COND_CHANNEL_DEFINE(bench_request_channel_t, uint32_t, 2);
 static bench_request_channel_t request_channel = MSG_COND_CHANNEL_INIT;

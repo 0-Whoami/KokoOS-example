@@ -6,7 +6,7 @@
 #if defined(EXAMPLE_BENCHMARK)
 
 #include "../benchmark/benchmark.h"
-#include <app.h>
+#include <os/app.h>
 
 static int example_main(int argc, char **argv)
 {
@@ -31,11 +31,11 @@ ENTRY_DEFINE(worker, "example-worker", example_worker, APP_ROLE_DAEMON,
 
 #else
 
-#include <app.h>
-#include <io.h>
-#include <ipc.h>
+#include <os/app.h>
+#include <os/io.h>
+#include <os/ipc.h>
+#include <os/task.h>
 #include <stdio.h>
-#include <task.h>
 
 MSG_CHANNEL_DEFINE(example_chan_t, uint32_t, 4);
 static example_chan_t example_chan = MSG_CHANNEL_INIT;

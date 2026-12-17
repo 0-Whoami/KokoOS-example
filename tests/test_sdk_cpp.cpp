@@ -3,12 +3,12 @@
  * @brief Firmware-linked C++23 SDK integration tests covering RAII wrappers, SpscQueue, and EventFlags.
  */
 
-#include <app.hpp>
+#include <os/app.hpp>
 #include <cstddef>
 #include <cstdint>
 
 extern "C" {
-#include <device.h>
+#include <os/device.h>
 #include <stdio.h>
 #include <string.h>
 }
