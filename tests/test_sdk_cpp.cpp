@@ -100,7 +100,7 @@ int cpp_dev_ioctl(void *ctx, unsigned long req, void *arg)
     return -EINVAL;
 }
 
-DEVICE_DEFINE_WITH_OPS("cpp-dev", &g_cpp_dev,
+DEVICE_DEFINE_WITH_OPS(cpp_dev, "cpp-dev", &g_cpp_dev,
                        .open  = nullptr,
                        .close = nullptr,
                        .read  = cpp_dev_read,

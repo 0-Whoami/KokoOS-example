@@ -80,7 +80,7 @@ static long simple_write(void *ctx, const void *buf, size_t count)
     return (long)n;
 }
 
-DEVICE_DEFINE_SIMPLE("test-simple", simple_read, simple_write);
+DEVICE_DEFINE_SIMPLE(test_simple, "test-simple", simple_read, simple_write);
 
 typedef struct {
     uint32_t value;
@@ -153,7 +153,7 @@ static int dev_ioctl(void *ctx, unsigned long req, void *arg)
     }
 }
 
-DEVICE_DEFINE_WITH_OPS("test-dev", &g_dev_ctx,
+DEVICE_DEFINE_WITH_OPS(test_dev, "test-dev", &g_dev_ctx,
                        .open  = dev_open,
                        .close = dev_close,
                        .read  = dev_read,
