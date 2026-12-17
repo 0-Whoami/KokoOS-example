@@ -81,13 +81,11 @@ static int example_worker(int argc, char **argv)
     printf("[example-worker] daemon tick\n");
     (void)task_sleep_ms(5u);
 
-    uint32_t flags = event_flags_try_take_any(&example_chan.events, MSG_EVENT_DATA);
     uint32_t msg   = 0u;
     unsigned count = 0u;
-    while (msg_try_recv(&example_chan, &msg) == 0) {
+    while (msg_try_recv(&example_chan, &msg) == EOK) {
         count++;
-        printf("[example-worker] recv[%u]=0x%08x flags=0x%x\n",
-               count, (unsigned)msg, (unsigned)flags);
+        printf("[example-worker] recv[%u]=0x%08x\n", count, (unsigned)msg);
     }
 
     printf("[example-worker] done\n");
