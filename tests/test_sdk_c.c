@@ -11,8 +11,7 @@
 #include <os/ioctl.h>
 #include <os/ipc.h>
 #include <os/spsc.h>
-#include <os/sync.h>
-#include <os/task.h>
+#include <kernel/sync.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -533,10 +532,10 @@ static void test_apps_and_hooks(void)
     CHECK(g_sleep_called >= 1 && g_wake_called >= 1);
 }
 
-static os_mutex_t g_bss_mutex;
-static os_cond_t  g_bss_cond;
-static os_mutex_t g_public_sync_mutex = OS_MUTEX_INITIALIZER;
-static os_cond_t  g_public_sync_cond = OS_COND_INITIALIZER;
+static mutex_t g_bss_mutex;
+static cond_t  g_bss_cond;
+static mutex_t g_public_sync_mutex = MUTEX_INITIALIZER;
+static cond_t  g_public_sync_cond = COND_INITIALIZER;
 static int         g_public_sync_ready;
 static int         g_public_sync_wait_result;
 static int         g_public_sync_timeout_result;
@@ -545,15 +544,15 @@ static int         g_public_sync_timeout_result;
 static void *public_sync_waiter(void *arg)
 {
     (void)arg;
-    CHECK(os_mutex_lock(&g_public_sync_mutex) == EOK);
+    CHECK(mutex_lock(&g_public_sync_mutex) == EOK);
     while (!g_public_sync_ready) {
-        g_public_sync_wait_result = os_cond_wait_timeout_us(&g_public_sync_cond,
+        g_public_sync_wait_result = cond_wait_timeout_us(&g_public_sync_cond,
                                                             &g_public_sync_mutex, 100000u);
         if (g_public_sync_wait_result != EOK) {
             break;
         }
     }
-    CHECK(os_mutex_unlock(&g_public_sync_mutex) == EOK);
+    CHECK(mutex_unlock(&g_public_sync_mutex) == EOK);
     return NULL;
 }
 
@@ -561,40 +560,40 @@ static void *public_sync_waiter(void *arg)
 static void *public_sync_timeout_waiter(void *arg)
 {
     (void)arg;
-    CHECK(os_mutex_lock(&g_public_sync_mutex) == EOK);
-    g_public_sync_timeout_result = os_cond_wait_timeout_us(&g_public_sync_cond,
+    CHECK(mutex_lock(&g_public_sync_mutex) == EOK);
+    g_public_sync_timeout_result = cond_wait_timeout_us(&g_public_sync_cond,
                                                           &g_public_sync_mutex, 5000u);
-    CHECK(os_mutex_unlock(&g_public_sync_mutex) == EOK);
+    CHECK(mutex_unlock(&g_public_sync_mutex) == EOK);
     return NULL;
 }
 
 static void test_sync_and_guards(void)
 {
-    static os_mutex_t macro_mtx = OS_MUTEX_INITIALIZER;
-    static os_cond_t  macro_cnd = OS_COND_INITIALIZER;
+    static mutex_t macro_mtx = MUTEX_INITIALIZER;
+    static cond_t  macro_cnd = COND_INITIALIZER;
 
     /* Both .bss zero-init and OS_*_INITIALIZER work without explicit *_init(). */
-    CHECK(os_mutex_unlock(&g_bss_mutex) == -EPERM);
-    CHECK(os_mutex_trylock(&g_bss_mutex) == EOK);
-    CHECK(os_mutex_trylock(&g_bss_mutex) == -EBUSY);
-    CHECK(os_mutex_unlock(&g_bss_mutex) == EOK);
-    CHECK(os_mutex_destroy(&g_bss_mutex) == EOK);
+    CHECK(mutex_unlock(&g_bss_mutex) == -EPERM);
+    CHECK(mutex_trylock(&g_bss_mutex) == EOK);
+    CHECK(mutex_trylock(&g_bss_mutex) == -EBUSY);
+    CHECK(mutex_unlock(&g_bss_mutex) == EOK);
+    CHECK(mutex_destroy(&g_bss_mutex) == EOK);
 
-    CHECK(os_mutex_lock(&macro_mtx) == EOK);
-    CHECK(os_mutex_unlock(&macro_mtx) == EOK);
-    CHECK(os_cond_signal(&g_bss_cond) == EOK);
-    CHECK(os_cond_broadcast(&macro_cnd) == EOK);
-    CHECK(os_cond_destroy(&g_bss_cond) == EOK);
-    CHECK(os_cond_destroy(&macro_cnd) == EOK);
+    CHECK(mutex_lock(&macro_mtx) == EOK);
+    CHECK(mutex_unlock(&macro_mtx) == EOK);
+    CHECK(cond_signal(&g_bss_cond) == EOK);
+    CHECK(cond_broadcast(&macro_cnd) == EOK);
+    CHECK(cond_destroy(&g_bss_cond) == EOK);
+    CHECK(cond_destroy(&macro_cnd) == EOK);
 
     task_id_t sync_tid = 0u;
     g_public_sync_ready = 0;
     g_public_sync_wait_result = -1;
     CHECK(task_create(&sync_tid, NULL, 0u, 4u, 0u, public_sync_waiter, NULL) == EOK);
-    CHECK(os_mutex_lock(&g_public_sync_mutex) == EOK);
+    CHECK(mutex_lock(&g_public_sync_mutex) == EOK);
     g_public_sync_ready = 1;
-    CHECK(os_cond_signal(&g_public_sync_cond) == EOK);
-    CHECK(os_mutex_unlock(&g_public_sync_mutex) == EOK);
+    CHECK(cond_signal(&g_public_sync_cond) == EOK);
+    CHECK(mutex_unlock(&g_public_sync_mutex) == EOK);
     CHECK(task_join(sync_tid, NULL) == EOK);
     CHECK(g_public_sync_wait_result == EOK);
 
@@ -605,18 +604,18 @@ static void test_sync_and_guards(void)
     CHECK(g_public_sync_timeout_result == -ETIMEDOUT);
 
     /* Public Category A boundary checks remain enforced in release builds. */
-    CHECK(os_mutex_init(NULL) == -EINVAL);
-    CHECK(os_mutex_destroy(NULL) == -EINVAL);
-    CHECK(os_mutex_lock(NULL) == -EINVAL);
-    CHECK(os_mutex_trylock(NULL) == -EINVAL);
-    CHECK(os_mutex_unlock(NULL) == -EINVAL);
-    CHECK(os_cond_init(NULL) == -EINVAL);
-    CHECK(os_cond_destroy(NULL) == -EINVAL);
-    CHECK(os_cond_wait(NULL, &macro_mtx) == -EINVAL);
-    CHECK(os_cond_wait(&macro_cnd, NULL) == -EINVAL);
-    CHECK(os_cond_wait_timeout_us(NULL, &macro_mtx, 1u) == -EINVAL);
-    CHECK(os_cond_signal(NULL) == -EINVAL);
-    CHECK(os_cond_broadcast(NULL) == -EINVAL);
+    CHECK(mutex_init(NULL) == -EINVAL);
+    CHECK(mutex_destroy(NULL) == -EINVAL);
+    CHECK(mutex_lock(NULL) == -EINVAL);
+    CHECK(mutex_trylock(NULL) == -EINVAL);
+    CHECK(mutex_unlock(NULL) == -EINVAL);
+    CHECK(cond_init(NULL) == -EINVAL);
+    CHECK(cond_destroy(NULL) == -EINVAL);
+    CHECK(cond_wait(NULL, &macro_mtx) == -EINVAL);
+    CHECK(cond_wait(&macro_cnd, NULL) == -EINVAL);
+    CHECK(cond_wait_timeout_us(NULL, &macro_mtx, 1u) == -EINVAL);
+    CHECK(cond_signal(NULL) == -EINVAL);
+    CHECK(cond_broadcast(NULL) == -EINVAL);
 }
 
 static int test_c_main(int argc, char **argv)

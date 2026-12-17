@@ -24,13 +24,13 @@ static_assert(os::valid_stack_size(2048u));
 static_assert(!os::valid_stack_size(504u));
 static_assert(!os::valid_stack_size(513u));
 
-static_assert(sizeof(os::Mutex) == sizeof(os_mutex_t));
+static_assert(sizeof(os::Mutex) == sizeof(mutex_t));
 static_assert(!__is_polymorphic(os::Mutex));
 
 static_assert(sizeof(os::MutexGuard) == sizeof(void *));
 static_assert(!__is_polymorphic(os::MutexGuard));
 
-static_assert(sizeof(os::CondVar) == sizeof(os_cond_t));
+static_assert(sizeof(os::CondVar) == sizeof(cond_t));
 static_assert(!__is_polymorphic(os::CondVar));
 
 static_assert(sizeof(os::File) == sizeof(int));

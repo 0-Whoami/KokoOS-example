@@ -34,7 +34,6 @@ ENTRY_DEFINE(worker, "example-worker", example_worker, APP_ROLE_DAEMON,
 #include <os/app.h>
 #include <os/io.h>
 #include <os/ipc.h>
-#include <os/task.h>
 #include <stdio.h>
 
 MSG_CHANNEL_DEFINE(example_chan_t, uint32_t, 4);

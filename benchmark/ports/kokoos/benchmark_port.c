@@ -5,9 +5,9 @@
 
 #include "../../benchmark.h"
 
+#include <kernel/sync.h>
 #include <os/io.h>
 #include <os/ipc.h>
-#include <os/sync.h>
 
 MSG_COND_CHANNEL_DEFINE(bench_request_channel_t, uint32_t, 2);
 static bench_request_channel_t request_channel = MSG_COND_CHANNEL_INIT;
@@ -15,7 +15,7 @@ static bench_request_channel_t request_channel = MSG_COND_CHANNEL_INIT;
 MSG_COND_CHANNEL_DEFINE(bench_response_channel_t, uint32_t, 2);
 static bench_response_channel_t response_channel = MSG_COND_CHANNEL_INIT;
 
-static OS_MUTEX_DEFINE(benchmark_mutex);
+static MUTEX_DEFINE(benchmark_mutex);
 
 #if defined(__arm__)
 #define BENCH_SYST_CSR (*(volatile uint32_t *)0xE000E010u)
@@ -66,12 +66,12 @@ uint32_t rtos_bench_receive_response(void)
 
 void rtos_bench_mutex_lock(void)
 {
-    (void)os_mutex_lock(&benchmark_mutex);
+    (void)mutex_lock(&benchmark_mutex);
 }
 
 void rtos_bench_mutex_unlock(void)
 {
-    (void)os_mutex_unlock(&benchmark_mutex);
+    (void)mutex_unlock(&benchmark_mutex);
 }
 
 void rtos_bench_write(const char *data, size_t size)
