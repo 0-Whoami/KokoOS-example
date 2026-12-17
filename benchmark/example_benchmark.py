@@ -215,7 +215,7 @@ def build_and_run(
         "BUILD=release",
         "APPS=example",
         "EXAMPLE_BENCHMARK=1",
-        "KERNEL_MODULES=sync periodic_tick",
+        "KERNEL_MODULES=sync",
         "DRIVERS=tty",
         "FILESYSTEMS=devfs",
         "LIBS=libc",

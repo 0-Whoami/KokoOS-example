@@ -17,8 +17,21 @@ static bench_response_channel_t response_channel = MSG_COND_CHANNEL_INIT;
 
 static OS_MUTEX_DEFINE(benchmark_mutex);
 
+#if defined(__arm__)
+#define BENCH_SYST_CSR (*(volatile uint32_t *)0xE000E010u)
+#define BENCH_SYST_RVR (*(volatile uint32_t *)0xE000E014u)
+#define BENCH_SYST_CVR (*(volatile uint32_t *)0xE000E018u)
+#endif
+
 void rtos_bench_port_init(void)
 {
+#if defined(__arm__)
+    if (BENCH_SYST_RVR == 0u) {
+        BENCH_SYST_RVR = 0x00FFFFFFu;
+        BENCH_SYST_CVR = 0u;
+        BENCH_SYST_CSR = 0x05u;
+    }
+#endif
 }
 
 void rtos_bench_port_start_worker(void (*worker)(void *), void *arg)

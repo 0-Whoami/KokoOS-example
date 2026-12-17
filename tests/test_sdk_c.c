@@ -150,7 +150,7 @@ static int dev_ioctl(void *ctx, unsigned long req, void *arg)
         return 0;
     }
     default:
-        return -OS_EINVAL;
+        return -EINVAL;
     }
 }
 
@@ -228,14 +228,14 @@ static void test_spsc(void)
     CHECK(spsc_count(&q) == 0u);
 
     uint32_t val = 0u;
-    CHECK(spsc_pop(&q, &val) == -OS_EAGAIN);
+    CHECK(spsc_pop(&q, &val) == -EAGAIN);
 
     for (uint32_t i = 0u; i < 8u; i++) {
         CHECK(spsc_push(&q, i + 100u) == 0);
     }
     CHECK(spsc_full(&q));
     CHECK(spsc_count(&q) == 8u);
-    CHECK(spsc_push(&q, 999u) == -OS_EAGAIN);
+    CHECK(spsc_push(&q, 999u) == -EAGAIN);
 
     for (uint32_t i = 0u; i < 4u; i++) {
         CHECK(spsc_pop(&q, &val) == 0);
@@ -275,9 +275,9 @@ static void test_spsc(void)
 
     uint8_t     raw[16];
     spsc_ring_t r;
-    CHECK(spsc_ring_init(&r, raw, 3u) == -OS_EINVAL);
-    CHECK(spsc_ring_init(&r, raw, 1u) == -OS_EINVAL);
-    CHECK(spsc_ring_init(&r, NULL, 16u) == -OS_EINVAL);
+    CHECK(spsc_ring_init(&r, raw, 3u) == -EINVAL);
+    CHECK(spsc_ring_init(&r, raw, 1u) == -EINVAL);
+    CHECK(spsc_ring_init(&r, NULL, 16u) == -EINVAL);
     CHECK(spsc_ring_init(&r, raw, sizeof(raw)) == 0);
     CHECK(spsc_ring_avail(&r) == 0u);
     CHECK(spsc_ring_free(&r) == 16u);
@@ -343,23 +343,23 @@ static void test_events(void)
     event_flags_init(&ev);
     event_worker_arg_t arg = { .ev = &ev, .wg = NULL };
     task_id_t          tid = 0u;
-    CHECK(task_create(&tid, NULL, 0u, 8u, 0u, event_flags_worker, &arg) == OS_OK);
+    CHECK(task_create(&tid, NULL, 0u, 8u, 0u, event_flags_worker, &arg) == EOK);
     CHECK(event_flags_wait_all(&ev, 0x03u) == 0x03u);
     CHECK(event_flags_get(&ev) == 0u);
-    CHECK(task_join(tid, NULL) == OS_OK);
+    CHECK(task_join(tid, NULL) == EOK);
 
     event_wait_group_t wg = EVENT_WAIT_GROUP_INIT;
-    CHECK(event_wait_group_init(&wg) == OS_OK);
+    CHECK(event_wait_group_init(&wg) == EOK);
     event_wait_group_set(&wg, 0x80u);
     CHECK(event_wait_group_get(&wg) == 0x80u);
     event_wait_group_clear(&wg, 0x80u);
     CHECK(event_wait_group_get(&wg) == 0u);
 
     arg.wg = &wg;
-    CHECK(task_create(&tid, NULL, 0u, 12u, 0u, wait_group_worker, &arg) == OS_OK);
+    CHECK(task_create(&tid, NULL, 0u, 12u, 0u, wait_group_worker, &arg) == EOK);
     CHECK(event_wait_group_wait_any(&wg, 0x10u) == 0x10u);
     CHECK(event_wait_group_wait_all(&wg, 0x03u) == 0x03u);
-    CHECK(task_join(tid, NULL) == OS_OK);
+    CHECK(task_join(tid, NULL) == EOK);
     event_wait_group_destroy(&wg);
 }
 
@@ -406,23 +406,23 @@ static void test_ipc(void)
     CHECK(msg_empty(&ch) && event_flags_get(&ch.events) == 0u);
 
     task_id_t tid = 0u;
-    CHECK(task_create(&tid, NULL, 0u, 8u, 0u, ipc_producer, &ch) == OS_OK);
+    CHECK(task_create(&tid, NULL, 0u, 8u, 0u, ipc_producer, &ch) == EOK);
     for (uint32_t i = 1u; i <= 16u; i++) {
         uint32_t v = 0u;
         CHECK(msg_recv(&ch, &v) == 0);
         CHECK(v == i * 10u);
     }
-    CHECK(task_join(tid, NULL) == OS_OK);
+    CHECK(task_join(tid, NULL) == EOK);
 
     test_cond_chan_t cch = MSG_COND_CHANNEL_INIT;
-    CHECK(msg_cond_init(&cch) == OS_OK);
-    CHECK(task_create(&tid, NULL, 0u, 12u, 0u, ipc_cond_producer, &cch) == OS_OK);
+    CHECK(msg_cond_init(&cch) == EOK);
+    CHECK(task_create(&tid, NULL, 0u, 12u, 0u, ipc_cond_producer, &cch) == EOK);
     for (uint32_t i = 1u; i <= 12u; i++) {
         uint32_t v = 0u;
         CHECK(msg_cond_recv(&cch, &v) == 0);
         CHECK(v == i + 100u);
     }
-    CHECK(task_join(tid, NULL) == OS_OK);
+    CHECK(task_join(tid, NULL) == EOK);
     msg_cond_destroy(&cch);
 }
 
@@ -432,8 +432,8 @@ static void test_devices(void)
     CHECK(device_find("test-dev") != NULL);
     CHECK(device_find("missing-dev") == NULL);
 
-    CHECK(io_open("/dev/missing-dev", IO_RDONLY) == -OS_ENOENT);
-    CHECK(io_read(99, NULL, 0u) == -OS_EBADF);
+    CHECK(io_open("/dev/missing-dev", IO_RDONLY) == -ENOENT);
+    CHECK(io_read(99, NULL, 0u) == -EBADF);
 
     int sfd = io_open("/dev/test-simple", IO_RDWR);
     CHECK(sfd >= 3);
@@ -442,8 +442,8 @@ static void test_devices(void)
     memset(buf, 0, sizeof(buf));
     CHECK(io_read(sfd, buf, sizeof(buf)) == 5);
     CHECK(memcmp(buf, "hello", 5u) == 0);
-    CHECK(io_ioctl(sfd, DEV_IOCTL_PING, NULL) == -OS_ENOSYS);
-    CHECK(io_close(sfd) == OS_OK);
+    CHECK(io_ioctl(sfd, DEV_IOCTL_PING, NULL) == -ENOSYS);
+    CHECK(io_close(sfd) == EOK);
 
     int dfd = io_open("/dev/test-dev", IO_RDWR);
     CHECK(dfd >= 3);
@@ -468,7 +468,7 @@ static void test_devices(void)
     memset(buf, 0, sizeof(buf));
     CHECK(io_read(dfd, buf, sizeof(buf)) == 4);
     CHECK(memcmp(buf, "test", 4u) == 0);
-    CHECK(io_close(dfd) == OS_OK);
+    CHECK(io_close(dfd) == EOK);
     CHECK(g_dev_ctx.closes == 1);
 }
 
@@ -488,7 +488,7 @@ static void test_apps_and_hooks(void)
         CHECK(svc->stack_size == 0u);
         CHECK((svc->roles & APP_ROLE_SERVICE) != 0u);
     }
-    CHECK(app_spawn("test-service-meta", 0, NULL, NULL) == -OS_ENOENT);
+    CHECK(app_spawn("test-service-meta", 0, NULL, NULL) == -ENOENT);
 
     const app_entry_t *entries[8];
     CHECK(app_list(entries, 8u) >= 4u);
@@ -515,21 +515,21 @@ static void test_apps_and_hooks(void)
 
     task_id_t tid        = 0u;
     char     *cmd_argv[] = { "test-cmd", "ok", NULL };
-    CHECK(app_spawn("test-cmd", 2, cmd_argv, &tid) == OS_OK);
+    CHECK(app_spawn("test-cmd", 2, cmd_argv, &tid) == EOK);
     void *ret = NULL;
-    CHECK(task_join(tid, &ret) == OS_OK);
+    CHECK(task_join(tid, &ret) == EOK);
     CHECK((int)(uintptr_t)ret == 7);
     CHECK(g_cmd_argc == 2);
 
-    CHECK(app_spawn("test-stopped", 0, NULL, &tid) == OS_OK);
-    CHECK(task_join(tid, NULL) == OS_OK);
+    CHECK(app_spawn("test-stopped", 0, NULL, &tid) == EOK);
+    CHECK(task_join(tid, NULL) == EOK);
     CHECK(g_stopped_called == 1);
 
     int ev_payload = 99;
     CHECK(app_broadcast_event(0x55u, &ev_payload) == 123);
     CHECK(g_event_count == 1 && g_last_event == 0x55u && g_last_ev_data == &ev_payload);
 
-    CHECK(task_sleep_ms(20u) == OS_OK);
+    CHECK(task_sleep_ms(20u) == EOK);
     CHECK(g_sleep_called >= 1 && g_wake_called >= 1);
 }
 
@@ -545,15 +545,15 @@ static int         g_public_sync_timeout_result;
 static void *public_sync_waiter(void *arg)
 {
     (void)arg;
-    CHECK(os_mutex_lock(&g_public_sync_mutex) == OS_OK);
+    CHECK(os_mutex_lock(&g_public_sync_mutex) == EOK);
     while (!g_public_sync_ready) {
         g_public_sync_wait_result = os_cond_wait_timeout_us(&g_public_sync_cond,
                                                             &g_public_sync_mutex, 100000u);
-        if (g_public_sync_wait_result != OS_OK) {
+        if (g_public_sync_wait_result != EOK) {
             break;
         }
     }
-    CHECK(os_mutex_unlock(&g_public_sync_mutex) == OS_OK);
+    CHECK(os_mutex_unlock(&g_public_sync_mutex) == EOK);
     return NULL;
 }
 
@@ -561,10 +561,10 @@ static void *public_sync_waiter(void *arg)
 static void *public_sync_timeout_waiter(void *arg)
 {
     (void)arg;
-    CHECK(os_mutex_lock(&g_public_sync_mutex) == OS_OK);
+    CHECK(os_mutex_lock(&g_public_sync_mutex) == EOK);
     g_public_sync_timeout_result = os_cond_wait_timeout_us(&g_public_sync_cond,
                                                           &g_public_sync_mutex, 5000u);
-    CHECK(os_mutex_unlock(&g_public_sync_mutex) == OS_OK);
+    CHECK(os_mutex_unlock(&g_public_sync_mutex) == EOK);
     return NULL;
 }
 
@@ -574,49 +574,49 @@ static void test_sync_and_guards(void)
     static os_cond_t  macro_cnd = OS_COND_INITIALIZER;
 
     /* Both .bss zero-init and OS_*_INITIALIZER work without explicit *_init(). */
-    CHECK(os_mutex_unlock(&g_bss_mutex) == OS_EPERM);
-    CHECK(os_mutex_trylock(&g_bss_mutex) == OS_OK);
-    CHECK(os_mutex_trylock(&g_bss_mutex) == OS_EBUSY);
-    CHECK(os_mutex_unlock(&g_bss_mutex) == OS_OK);
-    CHECK(os_mutex_destroy(&g_bss_mutex) == OS_OK);
+    CHECK(os_mutex_unlock(&g_bss_mutex) == -EPERM);
+    CHECK(os_mutex_trylock(&g_bss_mutex) == EOK);
+    CHECK(os_mutex_trylock(&g_bss_mutex) == -EBUSY);
+    CHECK(os_mutex_unlock(&g_bss_mutex) == EOK);
+    CHECK(os_mutex_destroy(&g_bss_mutex) == EOK);
 
-    CHECK(os_mutex_lock(&macro_mtx) == OS_OK);
-    CHECK(os_mutex_unlock(&macro_mtx) == OS_OK);
-    CHECK(os_cond_signal(&g_bss_cond) == OS_OK);
-    CHECK(os_cond_broadcast(&macro_cnd) == OS_OK);
-    CHECK(os_cond_destroy(&g_bss_cond) == OS_OK);
-    CHECK(os_cond_destroy(&macro_cnd) == OS_OK);
+    CHECK(os_mutex_lock(&macro_mtx) == EOK);
+    CHECK(os_mutex_unlock(&macro_mtx) == EOK);
+    CHECK(os_cond_signal(&g_bss_cond) == EOK);
+    CHECK(os_cond_broadcast(&macro_cnd) == EOK);
+    CHECK(os_cond_destroy(&g_bss_cond) == EOK);
+    CHECK(os_cond_destroy(&macro_cnd) == EOK);
 
     task_id_t sync_tid = 0u;
     g_public_sync_ready = 0;
     g_public_sync_wait_result = -1;
-    CHECK(task_create(&sync_tid, NULL, 0u, 4u, 0u, public_sync_waiter, NULL) == OS_OK);
-    CHECK(os_mutex_lock(&g_public_sync_mutex) == OS_OK);
+    CHECK(task_create(&sync_tid, NULL, 0u, 4u, 0u, public_sync_waiter, NULL) == EOK);
+    CHECK(os_mutex_lock(&g_public_sync_mutex) == EOK);
     g_public_sync_ready = 1;
-    CHECK(os_cond_signal(&g_public_sync_cond) == OS_OK);
-    CHECK(os_mutex_unlock(&g_public_sync_mutex) == OS_OK);
-    CHECK(task_join(sync_tid, NULL) == OS_OK);
-    CHECK(g_public_sync_wait_result == OS_OK);
+    CHECK(os_cond_signal(&g_public_sync_cond) == EOK);
+    CHECK(os_mutex_unlock(&g_public_sync_mutex) == EOK);
+    CHECK(task_join(sync_tid, NULL) == EOK);
+    CHECK(g_public_sync_wait_result == EOK);
 
     g_public_sync_timeout_result = -1;
     CHECK(task_create(&sync_tid, NULL, 0u, 4u, 0u,
-                      public_sync_timeout_waiter, NULL) == OS_OK);
-    CHECK(task_join(sync_tid, NULL) == OS_OK);
-    CHECK(g_public_sync_timeout_result == OS_ETIMEDOUT);
+                      public_sync_timeout_waiter, NULL) == EOK);
+    CHECK(task_join(sync_tid, NULL) == EOK);
+    CHECK(g_public_sync_timeout_result == -ETIMEDOUT);
 
     /* Public Category A boundary checks remain enforced in release builds. */
-    CHECK(os_mutex_init(NULL) == OS_EINVAL);
-    CHECK(os_mutex_destroy(NULL) == OS_EINVAL);
-    CHECK(os_mutex_lock(NULL) == OS_EINVAL);
-    CHECK(os_mutex_trylock(NULL) == OS_EINVAL);
-    CHECK(os_mutex_unlock(NULL) == OS_EINVAL);
-    CHECK(os_cond_init(NULL) == OS_EINVAL);
-    CHECK(os_cond_destroy(NULL) == OS_EINVAL);
-    CHECK(os_cond_wait(NULL, &macro_mtx) == OS_EINVAL);
-    CHECK(os_cond_wait(&macro_cnd, NULL) == OS_EINVAL);
-    CHECK(os_cond_wait_timeout_us(NULL, &macro_mtx, 1u) == OS_EINVAL);
-    CHECK(os_cond_signal(NULL) == OS_EINVAL);
-    CHECK(os_cond_broadcast(NULL) == OS_EINVAL);
+    CHECK(os_mutex_init(NULL) == -EINVAL);
+    CHECK(os_mutex_destroy(NULL) == -EINVAL);
+    CHECK(os_mutex_lock(NULL) == -EINVAL);
+    CHECK(os_mutex_trylock(NULL) == -EINVAL);
+    CHECK(os_mutex_unlock(NULL) == -EINVAL);
+    CHECK(os_cond_init(NULL) == -EINVAL);
+    CHECK(os_cond_destroy(NULL) == -EINVAL);
+    CHECK(os_cond_wait(NULL, &macro_mtx) == -EINVAL);
+    CHECK(os_cond_wait(&macro_cnd, NULL) == -EINVAL);
+    CHECK(os_cond_wait_timeout_us(NULL, &macro_mtx, 1u) == -EINVAL);
+    CHECK(os_cond_signal(NULL) == -EINVAL);
+    CHECK(os_cond_broadcast(NULL) == -EINVAL);
 }
 
 static int test_c_main(int argc, char **argv)

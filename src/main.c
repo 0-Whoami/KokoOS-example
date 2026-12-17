@@ -119,7 +119,7 @@ static int example_main(int argc, char **argv)
 
     task_id_t cmd_tid    = 0u;
     char     *cmd_argv[] = { "example-cmd", "status", NULL };
-    if (app_spawn("example-cmd", 2, cmd_argv, &cmd_tid) == OS_OK) {
+    if (app_spawn("example-cmd", 2, cmd_argv, &cmd_tid) == EOK) {
         (void)task_join(cmd_tid, NULL);
     }
 

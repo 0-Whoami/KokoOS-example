@@ -97,7 +97,7 @@ int cpp_dev_ioctl(void *ctx, unsigned long req, void *arg)
         *static_cast<std::uint32_t *>(arg) = s->reg;
         return 0;
     }
-    return -OS_EINVAL;
+    return -EINVAL;
 }
 
 DEVICE_DEFINE_WITH_OPS("cpp-dev", &g_cpp_dev,
@@ -132,29 +132,29 @@ void test_mutex_and_condvar()
     os::Mutex mtx;
     CHECK(mtx.try_lock());
     CHECK(!mtx.try_lock());
-    CHECK(mtx.unlock() == OS_OK);
+    CHECK(mtx.unlock() == EOK);
 
     {
         os::MutexGuard guard(mtx);
         CHECK(!mtx.try_lock());
     }
     CHECK(mtx.try_lock());
-    CHECK(mtx.unlock() == OS_OK);
+    CHECK(mtx.unlock() == EOK);
 
     SyncState st;
     task_id_t tid = 0u;
-    CHECK(task_create(&tid, nullptr, 0u, 12u, 0u, condvar_worker, &st) == OS_OK);
+    CHECK(task_create(&tid, nullptr, 0u, 12u, 0u, condvar_worker, &st) == EOK);
     task_yield();
 
     {
         os::MutexGuard guard(st.mtx);
         st.stage = 1;
-        CHECK(st.cv.signal() == OS_OK);
+        CHECK(st.cv.signal() == EOK);
         while (st.stage < 2) {
-            CHECK(st.cv.wait(st.mtx) == OS_OK);
+            CHECK(st.cv.wait(st.mtx) == EOK);
         }
     }
-    CHECK(task_join(tid, nullptr) == OS_OK);
+    CHECK(task_join(tid, nullptr) == EOK);
     CHECK(st.stage == 2);
 }
 
@@ -196,7 +196,7 @@ void test_file()
 
     os::File f4(raw_fd);
     CHECK(f4.is_open());
-    CHECK(f4.close() == OS_OK);
+    CHECK(f4.close() == EOK);
     CHECK(!f4.is_open());
 }
 
@@ -237,14 +237,14 @@ void test_spsc_queue()
     CHECK(q.empty());
 
     task_id_t tid = 0u;
-    CHECK(task_create(&tid, nullptr, 0u, 8u, 0u, spsc_producer, &q) == OS_OK);
+    CHECK(task_create(&tid, nullptr, 0u, 8u, 0u, spsc_producer, &q) == EOK);
     for (std::uint32_t i = 1u; i <= 32u; i++) {
         while (!q.pop(v)) {
             task_yield();
         }
         CHECK(v == i * 3u);
     }
-    CHECK(task_join(tid, nullptr) == OS_OK);
+    CHECK(task_join(tid, nullptr) == EOK);
     CHECK(q.empty());
 }
 
