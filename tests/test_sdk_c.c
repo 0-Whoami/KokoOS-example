@@ -302,27 +302,18 @@ static void test_spsc(void)
 }
 
 typedef struct {
-    event_flags_t      *ev;
-    event_wait_group_t *wg;
+    event_flags_t *ev;
+    event_t       *bev;
 } event_worker_arg_t;
 
-static void *event_flags_worker(void *raw)
+static void *event_worker(void *raw)
 {
     event_worker_arg_t *a = (event_worker_arg_t *)raw;
-    (void)event_flags_set(a->ev, 0x01u);
+    event_set(a->bev, 0x10u);
     task_yield();
-    (void)event_flags_set(a->ev, 0x02u);
-    return NULL;
-}
-
-static void *wait_group_worker(void *raw)
-{
-    event_worker_arg_t *a = (event_worker_arg_t *)raw;
-    event_wait_group_set(a->wg, 0x10u);
+    event_set(a->bev, 0x01u);
     task_yield();
-    event_wait_group_set(a->wg, 0x01u);
-    task_yield();
-    event_wait_group_set(a->wg, 0x02u);
+    event_set(a->bev, 0x02u);
     return NULL;
 }
 
@@ -339,46 +330,37 @@ static void test_events(void)
     CHECK(event_flags_clear(&ev, 0x04u) == 0x04u);
     CHECK(event_flags_get(&ev) == 0u);
 
-    event_flags_init(&ev);
-    event_worker_arg_t arg = { .ev = &ev, .wg = NULL };
+    event_t bev = EVENT_INIT;
+    event_init(&bev);
+    event_set(&bev, 0x80u);
+    CHECK(event_get(&bev) == 0x80u);
+    event_clear(&bev, 0x80u);
+    CHECK(event_get(&bev) == 0u);
+
+    event_worker_arg_t arg = { .ev = &ev, .bev = &bev };
     task_id_t          tid = 0u;
-    CHECK(task_create(&tid, NULL, 0u, 8u, 0u, event_flags_worker, &arg) == EOK);
-    CHECK(event_flags_wait_all(&ev, 0x03u) == 0x03u);
-    CHECK(event_flags_get(&ev) == 0u);
+    CHECK(task_create(&tid, NULL, 0u, 12u, 0u, event_worker, &arg) == EOK);
+    CHECK(event_wait_any(&bev, 0x10u) == 0x10u);
+    CHECK(event_wait_all(&bev, 0x03u) == 0x03u);
     CHECK(task_join(tid, NULL) == EOK);
-
-    event_wait_group_t wg = EVENT_WAIT_GROUP_INIT;
-    CHECK(event_wait_group_init(&wg) == EOK);
-    event_wait_group_set(&wg, 0x80u);
-    CHECK(event_wait_group_get(&wg) == 0x80u);
-    event_wait_group_clear(&wg, 0x80u);
-    CHECK(event_wait_group_get(&wg) == 0u);
-
-    arg.wg = &wg;
-    CHECK(task_create(&tid, NULL, 0u, 12u, 0u, wait_group_worker, &arg) == EOK);
-    CHECK(event_wait_group_wait_any(&wg, 0x10u) == 0x10u);
-    CHECK(event_wait_group_wait_all(&wg, 0x03u) == 0x03u);
-    CHECK(task_join(tid, NULL) == EOK);
-    event_wait_group_destroy(&wg);
 }
 
 MSG_CHANNEL_DEFINE(test_msg_chan_t, uint32_t, 4);
-MSG_COND_CHANNEL_DEFINE(test_cond_chan_t, uint32_t, 4);
 
 static void *ipc_producer(void *raw)
 {
     test_msg_chan_t *ch = (test_msg_chan_t *)raw;
     for (uint32_t i = 1u; i <= 16u; i++) {
-        msg_send(ch, i * 10u);
+        (void)msg_send(ch, i * 10u);
     }
     return NULL;
 }
 
-static void *ipc_cond_producer(void *raw)
+static void *ipc_high_prio_producer(void *raw)
 {
-    test_cond_chan_t *ch = (test_cond_chan_t *)raw;
-    for (uint32_t i = 1u; i <= 12u; i++) {
-        msg_cond_send(ch, i + 100u);
+    test_msg_chan_t *ch = (test_msg_chan_t *)raw;
+    for (uint32_t i = 1u; i <= 256u; i++) {
+        (void)msg_send(ch, i + 100u);
     }
     return NULL;
 }
@@ -400,29 +382,27 @@ static void test_ipc(void)
     msg_end_recv(&ch);
     CHECK(msg_empty(&ch));
 
-    CHECK(msg_try_send(&ch, 1u) == 0);
+    CHECK(msg_try_send(&ch, 1u) == EOK);
     msg_reset(&ch);
-    CHECK(msg_empty(&ch) && event_flags_get(&ch.events) == 0u);
+    CHECK(msg_empty(&ch) && waitq_empty(&ch.rx_wq) && waitq_empty(&ch.tx_wq));
 
     task_id_t tid = 0u;
     CHECK(task_create(&tid, NULL, 0u, 8u, 0u, ipc_producer, &ch) == EOK);
     for (uint32_t i = 1u; i <= 16u; i++) {
         uint32_t v = 0u;
-        CHECK(msg_recv(&ch, &v) == 0);
+        CHECK(msg_recv(&ch, &v) == EOK);
         CHECK(v == i * 10u);
     }
     CHECK(task_join(tid, NULL) == EOK);
 
-    test_cond_chan_t cch = MSG_COND_CHANNEL_INIT;
-    CHECK(msg_cond_init(&cch) == EOK);
-    CHECK(task_create(&tid, NULL, 0u, 12u, 0u, ipc_cond_producer, &cch) == EOK);
-    for (uint32_t i = 1u; i <= 12u; i++) {
+    msg_reset(&ch);
+    CHECK(task_create(&tid, NULL, 0u, 12u, 0u, ipc_high_prio_producer, &ch) == EOK);
+    for (uint32_t i = 1u; i <= 256u; i++) {
         uint32_t v = 0u;
-        CHECK(msg_cond_recv(&cch, &v) == 0);
+        CHECK(msg_recv(&ch, &v) == EOK);
         CHECK(v == i + 100u);
     }
     CHECK(task_join(tid, NULL) == EOK);
-    msg_cond_destroy(&cch);
 }
 
 static void test_devices(void)

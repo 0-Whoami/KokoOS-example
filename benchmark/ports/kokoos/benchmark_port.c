@@ -9,11 +9,11 @@
 #include <os/io.h>
 #include <os/ipc.h>
 
-MSG_COND_CHANNEL_DEFINE(bench_request_channel_t, uint32_t, 2);
-static bench_request_channel_t request_channel = MSG_COND_CHANNEL_INIT;
+MSG_CHANNEL_DEFINE(bench_request_channel_t, uint32_t, 2);
+static bench_request_channel_t request_channel = MSG_CHANNEL_INIT;
 
-MSG_COND_CHANNEL_DEFINE(bench_response_channel_t, uint32_t, 2);
-static bench_response_channel_t response_channel = MSG_COND_CHANNEL_INIT;
+MSG_CHANNEL_DEFINE(bench_response_channel_t, uint32_t, 2);
+static bench_response_channel_t response_channel = MSG_CHANNEL_INIT;
 
 static MUTEX_DEFINE(benchmark_mutex);
 
@@ -42,25 +42,25 @@ void rtos_bench_port_start_worker(void (*worker)(void *), void *arg)
 
 void rtos_bench_send_request(uint32_t value)
 {
-    (void)msg_cond_send(&request_channel, value);
+    (void)msg_send(&request_channel, value);
 }
 
 uint32_t rtos_bench_receive_request(void)
 {
     uint32_t value;
-    (void)msg_cond_recv(&request_channel, &value);
+    (void)msg_recv(&request_channel, &value);
     return value;
 }
 
 void rtos_bench_send_response(uint32_t value)
 {
-    (void)msg_cond_send(&response_channel, value);
+    (void)msg_send(&response_channel, value);
 }
 
 uint32_t rtos_bench_receive_response(void)
 {
     uint32_t value;
-    (void)msg_cond_recv(&response_channel, &value);
+    (void)msg_recv(&response_channel, &value);
     return value;
 }
 
