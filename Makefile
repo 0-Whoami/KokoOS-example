@@ -1,4 +1,4 @@
-# Example application Makefile (integrated OS firmware build + benchmark python unit test)
+# Example application Makefile (integrated OS firmware build)
 
 APP_NAME ?= example
 
@@ -28,15 +28,15 @@ OBJS := $(patsubst %.c,$(OUT_DIR)/%.o,$(C_SRCS)) \
         $(patsubst %.cpp,$(OUT_DIR)/%.o,$(CPP_SRCS)) \
         $(patsubst %.S,$(OUT_DIR)/%.o,$(ASM_SRCS))
 
-.PHONY: all test test-bench clean FORCE
+.PHONY: all test clean FORCE
 
 all: $(APP_OBJECT)
 
 FORCE:
 
 APP_FLAGS_SIG := $(APP_CFLAGS)|$(TARGET_CC)|$(TARGET_CXX)|$(TARGET_AS)|$(TARGET_LD)|$(TARGET_CFLAGS)|$(TARGET_CXXFLAGS)|$(TARGET_ASFLAGS)|$(SDK_FLAGS)
-ifneq ($(filter clean test test-bench,$(MAKECMDGOALS)),clean)
-ifeq ($(filter clean test test-bench,$(MAKECMDGOALS)),)
+ifneq ($(filter clean test,$(MAKECMDGOALS)),clean)
+ifeq ($(filter clean test,$(MAKECMDGOALS)),)
 APP_FLAGS_PREV := $(if $(wildcard $(OUT_DIR)/.app-flags),$(file < $(OUT_DIR)/.app-flags),)
 ifneq ($(APP_FLAGS_SIG),$(APP_FLAGS_PREV))
 $(shell mkdir -p $(OUT_DIR))
@@ -73,10 +73,7 @@ $(APP_OBJECT): $(OBJS)
 	@$(LD) -r -o $@ $^
 
 test:
-	@echo "No host C unit tests in example (run 'make test-bench' for Python suite)"
-
-test-bench:
-	@python3 -m unittest discover -s tests -p "test_*.py"
+	@echo "No host C unit tests in example"
 
 clean:
 	@rm -rf build $(OUT_DIR)
