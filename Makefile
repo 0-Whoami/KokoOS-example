@@ -16,6 +16,11 @@ C_SRCS   := tests/test_sdk_c.c
 CPP_SRCS := tests/test_sdk_cpp.cpp
 ASM_SRCS :=
 endif
+ifeq ($(APP_CFLAGS),-DEXAMPLE_QEMU_TESTS=1)
+C_SRCS   := tests/test_qemu_arm.c
+CPP_SRCS :=
+ASM_SRCS :=
+endif
 
 CC       := $(TARGET_CC)
 CXX      := $(TARGET_CXX)
