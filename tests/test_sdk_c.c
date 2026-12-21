@@ -384,7 +384,7 @@ static void test_ipc(void)
 
     CHECK(msg_try_send(&ch, 1u) == EOK);
     msg_reset(&ch);
-    CHECK(msg_empty(&ch) && waitq_empty(&ch.rx_wq) && waitq_empty(&ch.tx_wq));
+    CHECK(msg_empty(&ch) && wait1_empty(&ch.rx_wq) && wait1_empty(&ch.tx_wq));
 
     task_id_t tid = 0u;
     CHECK(task_create(&tid, NULL, 0u, 8u, 0u, ipc_producer, &ch) == EOK);

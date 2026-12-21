@@ -395,7 +395,50 @@ static void test_m1_struct_copy_lto(void)
     }
 }
 
-/** @brief Entry point executing B1-B4 and M1.2b ARM QEMU regression tests and exiting via semihosting. */
+/* ---------- M2: Thread-mode MSP idle 1,000-cycle leak check ---------- */
+
+/** @brief Number of idle->DualTimer->task wake cycles for M2 MSP leak validation. */
+#define M2_IDLE_ITERS 1024u
+
+/** @brief Reads the Cortex-M4 Main Stack Pointer (`MSP`). */
+static inline uint32_t read_msp(void)
+{
+    uint32_t msp = 0u;
+#if defined(__arm__)
+    __asm__ volatile("mrs %0, msp" : "=r"(msp));
+#endif
+    return msp;
+}
+
+/** @brief Sleeps across 1,024 idle->DualTimer->task cycles and asserts zero MSP leak. */
+static void test_m2_msp_idle_leak(void)
+{
+    int before = g_failures;
+
+    /* Prime once so MSP reflects the reset post-idle->task state. */
+    CHECK(task_sleep_us(20u) == EOK);
+    uint32_t msp_start = read_msp();
+
+    for (uint32_t i = 0u; i < M2_IDLE_ITERS; i++) {
+        CHECK(task_sleep_us(10u) == EOK);
+    }
+
+    uint32_t msp_end = read_msp();
+    if (msp_end != msp_start) {
+        put_str("[test_qemu_arm] M2 MSP leak: start=");
+        put_u32(msp_start);
+        put_str(" end=");
+        put_u32(msp_end);
+        put_str("\n");
+    }
+    CHECK(msp_end == msp_start);
+
+    if (g_failures == before) {
+        put_str("[test_qemu_arm] M2_IDLE_MSP PASS\n");
+    }
+}
+
+/** @brief Entry point executing B1-B4, M1.2b, and M2 ARM QEMU regression tests and exiting via semihosting. */
 static int test_qemu_main(int argc, char **argv)
 {
     (void)argc;
@@ -407,6 +450,7 @@ static int test_qemu_main(int argc, char **argv)
     test_b3_cond_wait_timeout();
     test_b4_task_join_lifetime();
     test_m1_struct_copy_lto();
+    test_m2_msp_idle_leak();
 
     if (g_failures != 0) {
         put_str("[test_qemu_arm] FAILED (");
