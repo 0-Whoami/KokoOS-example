@@ -26,6 +26,7 @@ CC       := $(TARGET_CC)
 CXX      := $(TARGET_CXX)
 AS       := $(TARGET_AS)
 LD       := $(TARGET_LD)
+AR       := $(TARGET_AR)
 INC_FLAG := $(SDK_FLAGS)
 OUT_DIR  := $(APP_OUT)
 
@@ -39,7 +40,7 @@ all: $(APP_OBJECT)
 
 FORCE:
 
-APP_FLAGS_SIG := $(APP_CFLAGS)|$(TARGET_CC)|$(TARGET_CXX)|$(TARGET_AS)|$(TARGET_LD)|$(TARGET_CFLAGS)|$(TARGET_CXXFLAGS)|$(TARGET_ASFLAGS)|$(SDK_FLAGS)
+APP_FLAGS_SIG := $(APP_CFLAGS)|$(TARGET_CC)|$(TARGET_CXX)|$(TARGET_AS)|$(TARGET_LD)|$(TARGET_AR)|$(TARGET_CFLAGS)|$(TARGET_CXXFLAGS)|$(TARGET_ASFLAGS)|$(SDK_FLAGS)
 ifneq ($(filter clean test,$(MAKECMDGOALS)),clean)
 ifeq ($(filter clean test,$(MAKECMDGOALS)),)
 APP_FLAGS_PREV := $(if $(wildcard $(OUT_DIR)/.app-flags),$(file < $(OUT_DIR)/.app-flags),)
@@ -71,11 +72,11 @@ $(OUT_DIR)/%.o: %.S
 	@echo "  AS  $<"
 	@$(AS) $(TARGET_ASFLAGS) -MMD -MP $(INC_FLAG) -c $< -o $@
 
-# Produce a single relocatable object so root link requires zero --whole-archive and zero objcopy renames.
+# Produce a thin archive so LTO bitcode is preserved without ld -r; root link wraps APP_OBJECTS with --whole-archive.
 $(APP_OBJECT): $(OBJS)
 	@mkdir -p $(dir $@)
 	@rm -f $@
-	@$(LD) -r -o $@ $^
+	@$(AR) rcsT $(APP_OBJECT) $(OBJS)
 
 test:
 	@echo "No host C unit tests in example"

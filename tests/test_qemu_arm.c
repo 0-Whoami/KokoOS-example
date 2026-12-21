@@ -1,8 +1,9 @@
 /**
  * @file apps/example/tests/test_qemu_arm.c
  * @brief ARM Cortex-M4 QEMU regression tests for B1 (ISR/PendSV wakeup race),
- *        B2 (no-FPU integer & 64-bit ops), B3 (cond_wait_timeout_us), and
- *        B4 (task_join return value & TCB lifetime).
+ *        B2 (no-FPU integer & 64-bit ops), B3 (cond_wait_timeout_us),
+ *        B4 (task_join return value & TCB lifetime), and M1.2b (200-byte
+ *        struct-assignment LTO copy).
  */
 
 #include <kernel/status.h>
@@ -346,7 +347,55 @@ static void test_b4_task_join_lifetime(void)
     }
 }
 
-/** @brief Entry point executing B1-B4 ARM QEMU regression tests and exiting via semihosting. */
+/* ---------- M1.2b: 200-byte struct-assignment LTO copy test ---------- */
+
+/** @brief 200-byte aggregate used to exercise LTO `memcpy` synthesis on struct assignment. */
+typedef struct {
+    uint8_t data[200]; /**< Raw byte payload of exact size 200 bytes. */
+} lto_copy_200_t;
+
+_Static_assert(sizeof(lto_copy_200_t) == 200u, "lto_copy_200_t must be exactly 200 bytes");
+
+/** @brief Volatile seed preventing compile-time folding of the 200-byte pattern. */
+static volatile uint8_t g_m1_seed = 0x5Au;
+
+/** @brief Copies a 200-byte aggregate via plain struct assignment without inlining. */
+__attribute__((noinline)) static void lto_assign_200(lto_copy_200_t *dst, const lto_copy_200_t *src)
+{
+    *dst = *src;
+}
+
+/** @brief Exercises a 200-byte struct assignment under LTO and verifies every byte. */
+static void test_m1_struct_copy_lto(void)
+{
+    int before = g_failures;
+    lto_copy_200_t src;
+    lto_copy_200_t dst;
+
+    for (size_t i = 0u; i < sizeof(src.data); i++) {
+        src.data[i] = (uint8_t)(g_m1_seed ^ (uint8_t)(i * 37u + 13u));
+        dst.data[i] = 0u;
+    }
+
+    __asm__ volatile("" : "+m"(src), "+m"(dst));
+    lto_assign_200(&dst, &src);
+    __asm__ volatile("" : "+m"(dst));
+
+    int match = 1;
+    for (size_t i = 0u; i < sizeof(src.data); i++) {
+        if (dst.data[i] != src.data[i]) {
+            match = 0;
+            break;
+        }
+    }
+    CHECK(match != 0);
+
+    if (g_failures == before) {
+        put_str("[test_qemu_arm] M1_COPY200 PASS\n");
+    }
+}
+
+/** @brief Entry point executing B1-B4 and M1.2b ARM QEMU regression tests and exiting via semihosting. */
 static int test_qemu_main(int argc, char **argv)
 {
     (void)argc;
@@ -357,6 +406,7 @@ static int test_qemu_main(int argc, char **argv)
     test_b2_no_fpu_integer_ops();
     test_b3_cond_wait_timeout();
     test_b4_task_join_lifetime();
+    test_m1_struct_copy_lto();
 
     if (g_failures != 0) {
         put_str("[test_qemu_arm] FAILED (");
