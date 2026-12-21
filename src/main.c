@@ -83,7 +83,7 @@ static int example_worker(int argc, char **argv)
 
     uint32_t msg   = 0u;
     unsigned count = 0u;
-    while (msg_try_recv(&example_chan, &msg) == EOK) {
+    while (example_chan_t_try_recv(&example_chan, &msg) == EOK) {
         count++;
         printf("[example-worker] recv[%u]=0x%08x\n", count, (unsigned)msg);
     }
@@ -111,8 +111,8 @@ static int example_main(int argc, char **argv)
     printf("[example] discovered %u app entry point(s)\n", (unsigned)count);
     printf("[example] launchable=%u (APP_ROLE_APP)\n", (unsigned)launchable);
 
-    (void)msg_try_send(&example_chan, 0x4B4F0001u);
-    (void)msg_try_send(&example_chan, 0x4B4F0002u);
+    (void)example_chan_t_try_send(&example_chan, 0x4B4F0001u);
+    (void)example_chan_t_try_send(&example_chan, 0x4B4F0002u);
 
     task_id_t cmd_tid    = 0u;
     char     *cmd_argv[] = { "example-cmd", "status", NULL };

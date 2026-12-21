@@ -222,55 +222,55 @@ static void test_spsc(void)
 {
     spsc8_u32_t q = SPSC_INIT;
     CHECK(SPSC_CAPACITY(&q) == 8u);
-    CHECK(spsc_empty(&q));
-    CHECK(!spsc_full(&q));
-    CHECK(spsc_count(&q) == 0u);
+    CHECK(spsc8_u32_t_empty(&q));
+    CHECK(!spsc8_u32_t_full(&q));
+    CHECK(spsc8_u32_t_count(&q) == 0u);
 
     uint32_t val = 0u;
-    CHECK(spsc_pop(&q, &val) == -EAGAIN);
+    CHECK(spsc8_u32_t_pop(&q, &val) == -EAGAIN);
 
     for (uint32_t i = 0u; i < 8u; i++) {
-        CHECK(spsc_push(&q, i + 100u) == 0);
+        CHECK(spsc8_u32_t_push(&q, i + 100u) == 0);
     }
-    CHECK(spsc_full(&q));
-    CHECK(spsc_count(&q) == 8u);
-    CHECK(spsc_push(&q, 999u) == -EAGAIN);
+    CHECK(spsc8_u32_t_full(&q));
+    CHECK(spsc8_u32_t_count(&q) == 8u);
+    CHECK(spsc8_u32_t_push(&q, 999u) == -EAGAIN);
 
     for (uint32_t i = 0u; i < 4u; i++) {
-        CHECK(spsc_pop(&q, &val) == 0);
+        CHECK(spsc8_u32_t_pop(&q, &val) == 0);
         CHECK(val == i + 100u);
     }
-    CHECK(spsc_count(&q) == 4u);
+    CHECK(spsc8_u32_t_count(&q) == 4u);
 
     for (uint32_t i = 0u; i < 4u; i++) {
-        CHECK(spsc_push(&q, i + 200u) == 0);
+        CHECK(spsc8_u32_t_push(&q, i + 200u) == 0);
     }
-    CHECK(spsc_full(&q));
+    CHECK(spsc8_u32_t_full(&q));
 
     for (uint32_t i = 0u; i < 4u; i++) {
-        CHECK(spsc_pop(&q, &val) == 0);
+        CHECK(spsc8_u32_t_pop(&q, &val) == 0);
         CHECK(val == i + 104u);
     }
     for (uint32_t i = 0u; i < 4u; i++) {
-        CHECK(spsc_pop(&q, &val) == 0);
+        CHECK(spsc8_u32_t_pop(&q, &val) == 0);
         CHECK(val == i + 200u);
     }
-    CHECK(spsc_empty(&q));
+    CHECK(spsc8_u32_t_empty(&q));
 
-    uint32_t *wp = spsc_write_slot(&q);
+    uint32_t *wp = spsc8_u32_t_write_slot(&q);
     CHECK(wp != NULL);
     *wp = 0xDEADBEEFu;
-    spsc_write_commit(&q);
-    CHECK(spsc_count(&q) == 1u);
+    spsc8_u32_t_write_commit(&q);
+    CHECK(spsc8_u32_t_count(&q) == 1u);
 
-    uint32_t *rp = spsc_read_slot(&q);
+    uint32_t *rp = spsc8_u32_t_read_slot(&q);
     CHECK(rp != NULL && *rp == 0xDEADBEEFu);
-    spsc_read_commit(&q);
-    CHECK(spsc_read_slot(&q) == NULL);
+    spsc8_u32_t_read_commit(&q);
+    CHECK(spsc8_u32_t_read_slot(&q) == NULL);
 
-    CHECK(spsc_push(&q, 1u) == 0);
-    spsc_reset(&q);
-    CHECK(spsc_empty(&q) && spsc_count(&q) == 0u);
+    CHECK(spsc8_u32_t_push(&q, 1u) == 0);
+    spsc8_u32_t_reset(&q);
+    CHECK(spsc8_u32_t_empty(&q) && spsc8_u32_t_count(&q) == 0u);
 
     uint8_t     raw[16];
     spsc_ring_t r;
@@ -351,7 +351,7 @@ static void *ipc_producer(void *raw)
 {
     test_msg_chan_t *ch = (test_msg_chan_t *)raw;
     for (uint32_t i = 1u; i <= 16u; i++) {
-        (void)msg_send(ch, i * 10u);
+        (void)test_msg_chan_t_send(ch, i * 10u);
     }
     return NULL;
 }
@@ -360,7 +360,7 @@ static void *ipc_high_prio_producer(void *raw)
 {
     test_msg_chan_t *ch = (test_msg_chan_t *)raw;
     for (uint32_t i = 1u; i <= 256u; i++) {
-        (void)msg_send(ch, i + 100u);
+        (void)test_msg_chan_t_send(ch, i + 100u);
     }
     return NULL;
 }
@@ -369,37 +369,39 @@ static void test_ipc(void)
 {
     test_msg_chan_t ch = MSG_CHANNEL_INIT;
     CHECK(MSG_CHANNEL_CAPACITY(&ch) == 4u);
-    CHECK(msg_empty(&ch) && !msg_full(&ch) && msg_count(&ch) == 0u);
+    CHECK(test_msg_chan_t_empty(&ch) && !test_msg_chan_t_full(&ch) &&
+          test_msg_chan_t_count(&ch) == 0u);
 
-    uint32_t *slot = msg_begin_send(&ch);
+    uint32_t *slot = test_msg_chan_t_begin_send(&ch);
     CHECK(slot != NULL);
     *slot = 77u;
-    msg_end_send(&ch);
-    CHECK(msg_count(&ch) == 1u);
+    test_msg_chan_t_end_send(&ch);
+    CHECK(test_msg_chan_t_count(&ch) == 1u);
 
-    uint32_t *rslot = msg_begin_recv(&ch);
+    uint32_t *rslot = test_msg_chan_t_begin_recv(&ch);
     CHECK(rslot != NULL && *rslot == 77u);
-    msg_end_recv(&ch);
-    CHECK(msg_empty(&ch));
+    test_msg_chan_t_end_recv(&ch);
+    CHECK(test_msg_chan_t_empty(&ch));
 
-    CHECK(msg_try_send(&ch, 1u) == EOK);
-    msg_reset(&ch);
-    CHECK(msg_empty(&ch) && wait1_empty(&ch.rx_wq) && wait1_empty(&ch.tx_wq));
+    CHECK(test_msg_chan_t_try_send(&ch, 1u) == EOK);
+    test_msg_chan_t_reset(&ch);
+    CHECK(test_msg_chan_t_empty(&ch) && wait1_empty(&ch.rx_wq) &&
+          wait1_empty(&ch.tx_wq));
 
     task_id_t tid = 0u;
     CHECK(task_create(&tid, NULL, 0u, 8u, 0u, ipc_producer, &ch) == EOK);
     for (uint32_t i = 1u; i <= 16u; i++) {
         uint32_t v = 0u;
-        CHECK(msg_recv(&ch, &v) == EOK);
+        CHECK(test_msg_chan_t_recv(&ch, &v) == EOK);
         CHECK(v == i * 10u);
     }
     CHECK(task_join(tid, NULL) == EOK);
 
-    msg_reset(&ch);
+    test_msg_chan_t_reset(&ch);
     CHECK(task_create(&tid, NULL, 0u, 12u, 0u, ipc_high_prio_producer, &ch) == EOK);
     for (uint32_t i = 1u; i <= 256u; i++) {
         uint32_t v = 0u;
-        CHECK(msg_recv(&ch, &v) == EOK);
+        CHECK(test_msg_chan_t_recv(&ch, &v) == EOK);
         CHECK(v == i + 100u);
     }
     CHECK(task_join(tid, NULL) == EOK);

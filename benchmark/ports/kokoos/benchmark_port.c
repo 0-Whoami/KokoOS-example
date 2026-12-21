@@ -42,25 +42,25 @@ void rtos_bench_port_start_worker(void (*worker)(void *), void *arg)
 
 void rtos_bench_send_request(uint32_t value)
 {
-    (void)msg_send(&request_channel, value);
+    (void)bench_request_channel_t_send(&request_channel, value);
 }
 
 uint32_t rtos_bench_receive_request(void)
 {
     uint32_t value;
-    (void)msg_recv(&request_channel, &value);
+    (void)bench_request_channel_t_recv(&request_channel, &value);
     return value;
 }
 
 void rtos_bench_send_response(uint32_t value)
 {
-    (void)msg_send(&response_channel, value);
+    (void)bench_response_channel_t_send(&response_channel, value);
 }
 
 uint32_t rtos_bench_receive_response(void)
 {
     uint32_t value;
-    (void)msg_recv(&response_channel, &value);
+    (void)bench_response_channel_t_recv(&response_channel, &value);
     return value;
 }
 
